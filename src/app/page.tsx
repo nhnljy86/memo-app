@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useMemos } from '@/hooks/useMemos'
 import { Memo, MemoFormData } from '@/types/memo'
 import MemoList from '@/components/MemoList'
 import MemoForm from '@/components/MemoForm'
+import MemoViewer from '@/components/MemoViewer'
+import { resetToSampleData } from '@/utils/seedData'
 
 export default function Home() {
   const {
@@ -22,16 +24,23 @@ export default function Home() {
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingMemo, setEditingMemo] = useState<Memo | null>(null)
+  const [isViewerOpen, setIsViewerOpen] = useState(false)
+  const [viewingMemo, setViewingMemo] = useState<Memo | null>(null)
 
-  const handleCreateMemo = (formData: MemoFormData) => {
-    createMemo(formData)
-    setIsFormOpen(false)
+  const handleCreateMemo = async (formData: MemoFormData) => {
+    const result = await createMemo(formData)
+    if (result) {
+      setIsFormOpen(false)
+    }
   }
 
-  const handleUpdateMemo = (formData: MemoFormData) => {
+  const handleUpdateMemo = async (formData: MemoFormData) => {
     if (editingMemo) {
-      updateMemo(editingMemo.id, formData)
-      setEditingMemo(null)
+      const success = await updateMemo(editingMemo.id, formData)
+      if (success) {
+        setEditingMemo(null)
+        setIsFormOpen(false)
+      }
     }
   }
 
@@ -44,6 +53,32 @@ export default function Home() {
     setIsFormOpen(false)
     setEditingMemo(null)
   }
+
+  const handleViewMemo = (memo: Memo) => {
+    setViewingMemo(memo)
+    setIsViewerOpen(true)
+  }
+
+  const handleCloseViewer = () => {
+    setIsViewerOpen(false)
+    setViewingMemo(null)
+  }
+
+  const handleEditFromViewer = (memo: Memo) => {
+    setEditingMemo(memo)
+    setIsFormOpen(true)
+  }
+
+  // 개발용: 브라우저 콘솔에서 사용할 수 있도록 전역 함수 등록
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      // @ts-ignore
+      window.resetMemoData = () => {
+        resetToSampleData()
+        window.location.reload()
+      }
+    }
+  }, [])
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -93,6 +128,7 @@ export default function Home() {
           onCategoryChange={filterByCategory}
           onEditMemo={handleEditMemo}
           onDeleteMemo={deleteMemo}
+          onViewMemo={handleViewMemo}
           stats={stats}
         />
       </main>
@@ -103,6 +139,15 @@ export default function Home() {
         onClose={handleCloseForm}
         onSubmit={editingMemo ? handleUpdateMemo : handleCreateMemo}
         editingMemo={editingMemo}
+      />
+
+      {/* 메모 상세보기 모달 */}
+      <MemoViewer
+        isOpen={isViewerOpen}
+        memo={viewingMemo}
+        onClose={handleCloseViewer}
+        onEdit={handleEditFromViewer}
+        onDelete={deleteMemo}
       />
     </div>
   )
